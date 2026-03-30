@@ -9,6 +9,13 @@ interface SurveyData {
   agreed: boolean;
 }
 
+interface UserProfile {
+  displayName: string;
+  pictureUrl?: string;
+}
+
+
+
 const App: React.FC = () => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [data, setData] = useState<SurveyData>({
@@ -18,12 +25,22 @@ const App: React.FC = () => {
     agreed: false
   });
   const [isLiffInit, setIsLiffInit] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
 
-  useEffect(() => {
+useEffect(() => {
     const liffId = import.meta.env.VITE_LIFF_ID;
     liff.init({ liffId })
-      .then(() => setIsLiffInit(true))
-      .catch((err) => console.error("LIFF Initialization failed", err));
+      .then(() => {
+        setIsLiffInit(true);
+        // ログイン済みならプロフィール取得
+        if (liff.isLoggedIn()) {
+          liff.getProfile().then(setProfile);
+        } else {
+          // 開発中のブラウザ確認用（LINE以外で開いた場合）
+          liff.login(); 
+        }
+      })
+      .catch((err: Error) => console.error("LIFF Init failed", err));
   }, []);
 
   const handleNext = () => {
@@ -96,19 +113,56 @@ const App: React.FC = () => {
       )}
 
       {step === 3 && (
-        <section>
-          <h2>最終確認</h2>
-          <div style={{ background: '#f9f9f9', padding: '15px', borderRadius: '8px', marginTop: '20px' }}>
-            <p>性別: {data.gender}</p>
-            <p>年代: {data.age}</p>
+        <section className="animate-fade-in">
+          <h2 className="text-xl font-bold border-l-4 border-hanshin-green pl-3 mb-6">最終確認</h2>
+          
+          {/* プロフィール表示カード */}
+          {profile && (
+            <div className="flex items-center space-x-4 bg-green-50 p-4 rounded-xl border border-green-100 mb-6">
+              <img 
+                src={profile.pictureUrl} 
+                alt="Profile" 
+                className="w-12 h-12 rounded-full border-2 border-white shadow-sm"
+              />
+              <div>
+                <p className="text-xs text-hanshin-green font-bold">回答者</p>
+                <p className="font-bold text-gray-800">{profile.displayName} 様</p>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white rounded-xl border border-gray-100 p-4 space-y-3 shadow-inner">
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-500">性別</span>
+              <span className="font-bold">{data.gender}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-500">年代</span>
+              <span className="font-bold">{data.age}</span>
+            </div>
           </div>
-          <label style={{ display: 'block', marginTop: '20px' }}>
-            <input type="checkbox" checked={data.agreed} onChange={(e) => setData({ ...data, agreed: e.target.checked })} />
-            利用規約に同意する
+
+          <label className="flex items-center space-x-3 mt-8 p-3 bg-gray-100 rounded-lg cursor-pointer">
+            <input 
+              type="checkbox" 
+              className="w-5 h-5 accent-hanshin-green"
+              checked={data.agreed} 
+              onChange={(e) => setData({ ...data, agreed: e.target.checked })} 
+            />
+            <span className="text-sm font-medium text-gray-700">内容を確認しました</span>
           </label>
-          <button onClick={handleSubmit} style={{ ...nextBtnStyle, background: data.agreed ? '#06C755' : '#ccc' }}>
-            登録を完了する
-          </button>
+
+          <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t shadow-lg md:relative md:bg-transparent md:border-none md:shadow-none md:p-0 mt-8">
+            <button 
+              onClick={handleSubmit} 
+              disabled={!data.agreed}
+              className={`w-full font-bold py-4 rounded-full shadow-md transition-all text-lg ${
+                data.agreed ? 'bg-hanshin-green text-white active:scale-95' : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+              }`}
+            >
+              この内容で送信する
+            </button>
+          </div>
         </section>
       )}
     </div>
