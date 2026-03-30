@@ -14,8 +14,6 @@ interface UserProfile {
   pictureUrl?: string;
 }
 
-
-
 const App: React.FC = () => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [data, setData] = useState<SurveyData>({
