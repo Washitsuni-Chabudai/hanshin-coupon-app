@@ -25,7 +25,6 @@ const PREF_OPTIONS = ['大阪府', '兵庫県', '京都府', '奈良県', '滋�
 // ==========================================
 // 2. カスタムフック (変更なし)
 // ==========================================
-
 const useLiff = (liffId: string) => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -102,9 +101,8 @@ const useSurveyForm = () => {
 };
 
 // ==========================================
-// 3. 共通ヘルパー & パーツ (変更なし)
+// 3. 共通ヘルパー & パーツ
 // ==========================================
-
 const triggerHaptic = (type: 'light' | 'medium' | 'error'): void => {
   if (typeof window === 'undefined' || !window.navigator.vibrate) return;
   if (type === 'light') window.navigator.vibrate(10);
@@ -116,19 +114,19 @@ const SelectionGroup: React.FC<{
   label: string; options: string[]; selectedValue: string;
   onChange: (val: string) => void; error?: string; textSizeClass?: string;
 }> = ({ label, options, selectedValue, onChange, error, textSizeClass = "" }) => (
-  <div className="space-y-2 text-left">
-    <div className="flex items-center gap-2 flex-wrap min-h-[20px]">
-      <label className="font-bold text-xs">{label}</label>
-      <span className="bg-red-500 text-white text-[9px] px-1.5 py-0.5 rounded uppercase">必須</span>
-      {error && <span className="text-red-500 text-[10px] font-bold animate-pulse">! {error}</span>}
+  <div className="space-y-3 text-left">
+    <div className="flex items-center gap-2 flex-wrap">
+      <label className="font-bold text-base text-gray-900">{label}</label>
+      <span className="bg-red-600 text-white text-[11px] px-2 py-0.5 rounded font-black">必須</span>
+      {error && <span className="text-red-600 text-[12px] font-bold animate-pulse">※{error}を選択してください</span>}
     </div>
-    <div className={`grid grid-cols-2 gap-1.5 ${textSizeClass}`}>
+    <div className={`grid grid-cols-2 gap-2 ${textSizeClass}`}>
       {options.map((option, index) => {
         const isSelected = selectedValue === option;
         return (
           <button key={option} type="button" onClick={() => { triggerHaptic('light'); onChange(option); }}
-            className={`py-2.5 border-2 rounded-xl font-bold transition-all active:scale-95 ${index === options.length - 1 ? 'col-span-2' : ''} ${
-              isSelected ? 'border-hanshin-green bg-green-50 text-hanshin-green shadow-sm' : 'border-gray-100 bg-gray-50 text-gray-400'
+            className={`py-4 border-2 rounded-xl font-bold transition-all active:scale-95 ${index === options.length - 1 ? 'col-span-2' : ''} ${
+              isSelected ? 'border-hanshin-green bg-green-50 text-hanshin-green shadow-md scale-[1.02]' : 'border-gray-200 bg-white text-gray-500'
             }`}>
             {option}
           </button>
@@ -142,109 +140,156 @@ const PrimaryButton: React.FC<{
   onClick: () => void; label: string; disabled?: boolean; loading?: boolean; className?: string;
 }> = ({ onClick, label, disabled = false, loading = false, className = "" }) => (
   <button type="button" onClick={() => { triggerHaptic('medium'); onClick(); }} disabled={disabled || loading}
-    className={`w-full py-4 border-2 rounded-xl font-bold text-base shadow-sm active:scale-95 transition-all ${
-      disabled || loading ? 'bg-gray-50 border-gray-100 text-gray-300' : 'bg-white border-hanshin-green text-hanshin-green hover:bg-green-50'
+    className={`w-full py-5 border-2 rounded-2xl font-black text-xl shadow-lg active:scale-95 transition-all ${
+      disabled || loading ? 'bg-gray-100 border-gray-200 text-gray-400' : 'bg-white border-hanshin-green text-hanshin-green hover:bg-green-50'
     } ${className}`}>
     {loading ? "送信中..." : label}
   </button>
 );
 
 // ==========================================
-// 4. プログレスバー (極小・コンパクト版)
+// 4. プログレスインジケーター (UDデザイン)
 // ==========================================
-const ProgressIndicator: React.FC<{ currentStep: number }> = ({ currentStep }) => {
+const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }) => {
   if (currentStep === 4) return null;
-  
+
+  const steps = [
+    { id: 1, label: 'アンケート' },
+    { id: 2, label: '利用規約' },
+    { id: 3, label: '内容確認' },
+  ];
+
   return (
-    <div className="w-full mb-5 px-2 animate-in fade-in duration-700">
-      <div className="flex justify-between items-end mb-1.5">
-        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Registration Progress</span>
-        <span className="text-[12px] font-black text-hanshin-green">Step {currentStep} <span className="text-gray-300 font-normal">/ 3</span></span>
-      </div>
-      <div className="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden flex gap-1 bg-transparent">
-        {[1, 2, 3].map((s) => (
-          <div 
-            key={s} 
-            className={`h-full flex-1 rounded-full transition-all duration-500 ${
-              s <= currentStep ? 'bg-hanshin-green' : 'bg-gray-200'
-            }`} 
-          />
-        ))}
+    <div className="w-full py-4 mb-6 animate-in fade-in duration-500">
+      <div className="flex items-center justify-between relative max-w-xs mx-auto">
+        <div className="absolute top-5 left-0 right-0 h-1 bg-gray-200 z-0" />
+        <div 
+          className="absolute top-5 left-0 h-1 bg-hanshin-green z-10 transition-all duration-500"
+          style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}
+        />
+        {steps.map((step) => {
+          const isActive = currentStep === step.id;
+          const isCompleted = currentStep > step.id;
+          return (
+            <div key={step.id} className="flex flex-col items-center flex-1 relative z-20">
+              <div 
+                className={`w-10 h-10 rounded-full flex items-center justify-center border-4 transition-all duration-300 ${
+                  isActive ? 'bg-hanshin-green border-green-200 text-white scale-110 shadow-md' :
+                  isCompleted ? 'bg-hanshin-green border-hanshin-green text-white' :
+                  'bg-white border-gray-200 text-gray-300'
+                }`}
+              >
+                {isCompleted ? (
+                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7" /></svg>
+                ) : (
+                  <span className="text-lg font-black">{step.id}</span>
+                )}
+              </div>
+              <span className={`text-[11px] mt-2 font-black transition-colors ${
+                isActive ? 'text-hanshin-green scale-110' : 'text-gray-400'
+              }`}>
+                {step.label}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 };
 
 // ==========================================
-// 5. 各ステップの画面 (コンテンツ)
+// 5. 各ステップの画面
 // ==========================================
 
 const Step1Survey: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>) => void; errors: SurveyErrors; onNext: () => void; }> = ({ data, setData, errors, onNext }) => (
-  <div className="animate-in fade-in duration-500 space-y-4">
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-5">
+  <div className="animate-in fade-in duration-500 space-y-5">
+    <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 space-y-8">
+      <h2 className="text-xl font-black text-gray-900 border-l-8 border-hanshin-green pl-3 mb-2">1. お客様について</h2>
       <SelectionGroup label="性別" options={GENDER_OPTIONS} selectedValue={data.gender} onChange={(v) => setData({ gender: v })} error={errors.gender} />
-      <SelectionGroup label="年代" options={AGE_OPTIONS} selectedValue={data.age} onChange={(v) => setData({ age: v })} error={errors.age} textSizeClass="text-sm" />
-      <SelectionGroup label="居住地" options={PREF_OPTIONS} selectedValue={data.pref} onChange={(v) => setData({ pref: v })} error={errors.pref} textSizeClass="text-xs" />
+      <SelectionGroup label="年代" options={AGE_OPTIONS} selectedValue={data.age} onChange={(v) => setData({ age: v })} error={errors.age} />
+      <SelectionGroup label="お住まいの地域" options={PREF_OPTIONS} selectedValue={data.pref} onChange={(v) => setData({ pref: v })} error={errors.pref} textSizeClass="text-sm" />
     </div>
-    <PrimaryButton label="次へ進む" onClick={onNext} />
+    <PrimaryButton label="規約の確認へ進む" onClick={onNext} />
   </div>
 );
 
 const Step2Terms: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>) => void; hasScrolled: boolean; setHasScrolled: (s: boolean) => void; onNext: () => void; onBack: () => void; }> = ({ data, setData, hasScrolled, setHasScrolled, onNext, onBack }) => (
-  <div className="animate-in slide-in-from-right duration-300 space-y-4">
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
-      <div className="bg-blue-50 rounded-xl p-4 space-y-4 text-left border border-blue-100">
-        <p className="text-[11px] text-blue-800 leading-tight font-bold">規約を最後までスクロールして内容をご確認ください。</p>
-        <div onScroll={(e) => { const t = e.currentTarget; if (t.scrollHeight - t.scrollTop <= t.clientHeight + 5) setHasScrolled(true); }}
-          className="h-48 bg-white border border-gray-200 rounded-lg p-3 text-[11px] overflow-y-scroll text-gray-600 leading-relaxed"
+  <div className="animate-in slide-in-from-right duration-300 space-y-5">
+    <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 space-y-6">
+      <h2 className="text-xl font-black text-gray-900 border-l-8 border-hanshin-green pl-3">2. 利用規約の同意</h2>
+      <div className="bg-blue-50 rounded-2xl p-4 space-y-4 border border-blue-100">
+        <p className="text-sm text-blue-900 leading-snug font-bold">文章を一番下まで読み進めると、同意のチェックができるようになります。</p>
+        <div onScroll={(e) => { const t = e.currentTarget; if (t.scrollHeight - t.scrollTop <= t.clientHeight + 10) setHasScrolled(true); }}
+          className="h-56 bg-white border border-gray-300 rounded-xl p-4 text-[13px] overflow-y-scroll text-gray-700 leading-relaxed shadow-inner"
         >
-          <strong>【利用規約】</strong><br /><br />
-          <strong>第1条（目的）</strong><br />本規約は、阪神高速道路株式会社が提供するサービス...<br /><br />
-          <strong>第2条...</strong>（中略）<br /><br />
-          <strong>第8条（同意）</strong><br />規約に同意の上、以下のチェックを入れてください。
+          <strong>【重要：利用規約】</strong><br /><br />
+          取得したデータは、限定クーポンの配信および利便性向上のためにのみ利用します。法令を遵守し、適切に管理いたします。<br /><br />
+          <strong>一番下までお読みいただきありがとうございます。</strong>
         </div>
-        <label className={`flex items-center justify-center gap-3 py-1 transition-all ${!hasScrolled ? 'opacity-30' : 'opacity-100 cursor-pointer'}`}>
-          <input type="checkbox" checked={data.agreed} disabled={!hasScrolled} onChange={(e) => setData({ agreed: e.target.checked })} className="w-6 h-6 rounded accent-hanshin-green" />
-          <span className="font-bold text-gray-800 text-sm">規約に同意する</span>
+        <label className={`flex items-center justify-center gap-4 py-3 px-4 rounded-xl transition-all border-2 ${
+          !hasScrolled ? 'opacity-40 border-transparent bg-gray-100' : 
+          data.agreed ? 'bg-green-100 border-hanshin-green' : 'bg-white border-blue-300 shadow-md'
+        }`}>
+          <input type="checkbox" checked={data.agreed} disabled={!hasScrolled} onChange={(e) => setData({ agreed: e.target.checked })} className="w-8 h-8 rounded accent-hanshin-green" />
+          <span className="font-black text-gray-900 text-lg">規約に同意する</span>
         </label>
       </div>
     </div>
-    <div className="flex gap-3">
-      <button type="button" onClick={onBack} className="flex-1 py-4 bg-white border-2 border-gray-100 text-gray-400 rounded-xl font-bold text-sm active:scale-95">戻る</button>
-      <PrimaryButton label="確認へ進む" onClick={onNext} disabled={!data.agreed} className="flex-[2]" />
+    <div className="flex gap-4">
+      <button type="button" onClick={onBack} className="flex-1 py-5 bg-white border-2 border-gray-200 text-gray-500 rounded-2xl font-bold active:scale-95 text-lg">戻る</button>
+      <PrimaryButton label="最終確認へ進む" onClick={onNext} disabled={!data.agreed} className="flex-[2]" />
     </div>
   </div>
 );
 
 const Step3Confirm: React.FC<{ data: SurveyData; profile: UserProfile | null; loadingProfile: boolean; isSending: boolean; onSubmit: () => void; onBack: () => void; }> = ({ data, profile, loadingProfile, isSending, onSubmit, onBack }) => (
-  <div className="animate-in slide-in-from-right duration-300 space-y-4">
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-6 text-center">
+  <div className="animate-in slide-in-from-right duration-300 space-y-5">
+    <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 space-y-8 text-center">
+      <h2 className="text-xl font-black text-gray-900 border-l-8 border-hanshin-green pl-3 text-left">3. 登録内容の最終確認</h2>
+      
+      {/* loadingProfileをここで使用してエラーを解消 */}
       {loadingProfile ? (
-        <div className="flex flex-col items-center gap-2 pb-4 border-b border-gray-50 animate-pulse">
+        <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-100 animate-pulse">
           <div className="w-16 h-16 bg-gray-200 rounded-full" />
-          <div className="h-4 w-24 bg-gray-100 rounded" />
+          <div className="space-y-2 text-left flex-1">
+            <div className="h-3 w-12 bg-gray-200 rounded" />
+            <div className="h-5 w-24 bg-gray-200 rounded" />
+          </div>
         </div>
       ) : profile && (
-        <div className="flex flex-col items-center gap-2 pb-4 border-b border-gray-50">
-          <img src={profile.pictureUrl} className="w-16 h-16 rounded-full border-2 border-green-50 shadow-sm" alt="profile" />
-          <p className="font-bold text-lg text-gray-800">{profile.displayName} 様</p>
+        <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-100">
+          <img src={profile.pictureUrl} className="w-16 h-16 rounded-full border-2 border-white shadow-sm" alt="profile" />
+          <div className="text-left">
+            <p className="text-xs text-gray-400 font-bold">LINE名</p>
+            <p className="font-black text-lg text-gray-800">{profile.displayName}</p>
+          </div>
         </div>
       )}
-      <div className="space-y-4 text-sm px-2">
-        <div className="flex justify-between items-center"><span className="text-gray-400 font-bold">性別</span><span className="font-bold text-gray-800 bg-gray-50 px-3 py-1 rounded-lg">{data.gender}</span></div>
-        <div className="flex justify-between items-center"><span className="text-gray-400 font-bold">年代</span><span className="font-bold text-gray-800 bg-gray-50 px-3 py-1 rounded-lg">{data.age}</span></div>
-        <div className="flex justify-between items-center"><span className="text-gray-400 font-bold">居住地</span><span className="font-bold text-gray-800 bg-gray-50 px-3 py-1 rounded-lg">{data.pref}</span></div>
+
+      <div className="space-y-4">
+        {[
+          { label: '性別', val: data.gender },
+          { label: '年代', val: data.age },
+          { label: 'お住まい', val: data.pref }
+        ].map(item => (
+          <div key={item.label} className="flex justify-between items-center border-b border-gray-100 pb-3">
+            <span className="text-gray-500 font-bold">{item.label}</span>
+            <span className="font-black text-gray-900 text-lg">{item.val}</span>
+          </div>
+        ))}
       </div>
-      <div className="flex gap-3 pt-4">
-        <button type="button" onClick={onBack} className="flex-1 py-4 bg-white border-2 border-gray-100 text-gray-400 rounded-xl font-bold text-sm active:scale-95">戻る</button>
-        <PrimaryButton label="登録する" onClick={onSubmit} loading={isSending} className="flex-[2]" />
+
+      <div className="flex gap-4 pt-4">
+        <button type="button" onClick={onBack} className="flex-1 py-5 bg-white border-2 border-gray-200 text-gray-500 rounded-2xl font-bold active:scale-95 text-lg">戻る</button>
+        <PrimaryButton label="この内容で登録" onClick={onSubmit} loading={isSending} className="flex-[2]" />
       </div>
     </div>
   </div>
 );
 
 // ==========================================
-// 6. メインアプリケーション (配置変更)
+// 6. メインアプリケーション
 // ==========================================
 const App: React.FC = () => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -259,31 +304,30 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="bg-gray-50 min-h-screen font-sans text-gray-800 pb-10 overflow-x-hidden select-none">
-      
-      {/* 画面案内 (元どおりの内容とスタイル) */}
-      <header className="bg-white pt-7 pb-8 px-8 text-center border-b border-gray-100 shadow-sm mb-6">
-        <h1 className="text-xl font-bold text-gray-900 mb-3 tracking-tighter">利用登録・規約への同意</h1>
-        <p className="text-[12px] leading-relaxed text-gray-500">
-          阪神高速道路の走行実績に応じた限定クーポンをお届けするため、プロフィールの入力と利用規約への同意をお願いいたします。
+    <div className="bg-gray-50 min-h-screen font-sans text-gray-900 pb-12 overflow-x-hidden select-none">
+      <header className="bg-white pt-8 pb-8 px-8 text-center border-b border-gray-100 shadow-sm mb-4">
+        <h1 className="text-2xl font-black text-gray-900 mb-3 tracking-tighter">利用登録・規約への同意</h1>
+        <p className="text-[13px] leading-relaxed text-gray-500 font-bold">
+          阪神高速の限定クーポンをお届けするため、<br />以下の入力と同意をお願いいたします。
         </p>
       </header>
 
       <main className="px-5 max-w-md mx-auto">
-        {/* 新しい極小プログレスインジケーター */}
-        <ProgressIndicator currentStep={step} />
+        <ProgressSteps currentStep={step} />
 
         {step === 1 && <Step1Survey data={data} setData={updateData} errors={errors} onNext={() => validateStep1() && setStep(2)} />}
         {step === 2 && <Step2Terms data={data} setData={updateData} hasScrolled={hasScrolled} setHasScrolled={setHasScrolled} onNext={() => setStep(3)} onBack={() => setStep(1)} />}
         {step === 3 && <Step3Confirm data={data} profile={profile} loadingProfile={loadingProfile} isSending={isSending} onSubmit={handleFinalSubmit} onBack={() => setStep(2)} />}
         {step === 4 && (
-          <div className="animate-in zoom-in duration-500 py-12 px-6 text-center space-y-6 bg-white rounded-3xl shadow-sm border border-gray-100 mt-4">
-            <div className="w-20 h-20 bg-green-100 text-hanshin-green rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce">
-              <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" /></svg>
+          <div className="animate-in zoom-in duration-500 py-16 px-6 text-center space-y-8 bg-white rounded-[40px] shadow-xl border border-gray-100 mt-6">
+            <div className="w-24 h-24 bg-green-100 text-hanshin-green rounded-full flex items-center justify-center mx-auto animate-bounce border-4 border-white shadow-md">
+              <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7" /></svg>
             </div>
-            <h2 className="text-2xl font-bold text-gray-900">登録が完了しました！</h2>
-            <p className="text-gray-500 text-sm leading-relaxed">ご協力ありがとうございました。<br />本画面を閉じて、阪神高速サービスをお楽しみください。</p>
-            <button type="button" onClick={() => liff.closeWindow()} className="w-full py-4 bg-gray-900 text-white rounded-xl font-bold shadow-lg active:scale-95 transition-all">画面を閉じる</button>
+            <div className="space-y-3">
+              <h2 className="text-3xl font-black text-gray-900">登録完了！</h2>
+              <p className="text-gray-500 font-bold leading-relaxed px-4">ご協力ありがとうございました。<br />画面を閉じてサービスをお楽しみください。</p>
+            </div>
+            <button type="button" onClick={() => liff.closeWindow()} className="w-full py-5 bg-gray-900 text-white rounded-2xl font-black text-xl shadow-2xl active:scale-95 transition-all">画面を閉じる</button>
           </div>
         )}
       </main>
