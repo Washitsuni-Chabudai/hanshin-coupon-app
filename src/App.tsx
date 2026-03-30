@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import liff from '@line/liff';
 
-// フォームデータの型定義
+// 型定義（維持）
 interface SurveyData {
   gender: string;
   age: string;
-  pref: string;
   agreed: boolean;
 }
 
@@ -15,36 +14,36 @@ interface UserProfile {
 }
 
 const App: React.FC = () => {
+  // ステート（維持）
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [data, setData] = useState<SurveyData>({
     gender: '',
     age: '',
-    pref: '',
     agreed: false
   });
   const [isLiffInit, setIsLiffInit] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
 
-useEffect(() => {
+  // LIFF初期化 & プロフィール取得（維持）
+  useEffect(() => {
     const liffId = import.meta.env.VITE_LIFF_ID;
     liff.init({ liffId })
       .then(() => {
         setIsLiffInit(true);
-        // ログイン済みならプロフィール取得
         if (liff.isLoggedIn()) {
           liff.getProfile().then(setProfile);
         } else {
-          // 開発中のブラウザ確認用（LINE以外で開いた場合）
           liff.login(); 
         }
       })
       .catch((err: Error) => console.error("LIFF Init failed", err));
   }, []);
 
+  // ハンドラ（型安全に修正済み）
   const handleNext = () => {
     if (step === 1) {
       if (!data.gender) return alert("性別を選択してください");
-      setStep(2); // 明示的に数値を指定することで型エラーを回避
+      setStep(2);
     } else if (step === 2) {
       if (!data.age) return alert("年代を選択してください");
       setStep(3);
@@ -56,9 +55,10 @@ useEffect(() => {
     if (!isLiffInit) return alert("LIFFの初期化を待ってください");
 
     try {
+      // LINEトーク画面へのメッセージ送信（機能維持）
       await liff.sendMessages([{
         type: 'text',
-        text: `【登録】\n性別: ${data.gender}\n年代: ${data.age}\n居住地: ${data.pref}`
+        text: `【アンケート回答】\n性別: ${data.gender}\n年代: ${data.age}`
       }]);
       liff.closeWindow();
     } catch (error) {
@@ -66,110 +66,110 @@ useEffect(() => {
     }
   };
 
+  // --- 見た目（ここから元の「パターン3」デザインへ差し戻し） ---
   return (
-    <div className="app-container" style={{ padding: '20px', maxWidth: '500px', margin: '0 auto' }}>
-      <header style={{ marginBottom: '20px', textAlign: 'center' }}>
-        <div style={{ fontSize: '12px', color: '#666' }}>STEP {step} / 3</div>
-        <div style={{ height: '4px', background: '#eee', marginTop: '8px' }}>
-          <div style={{ width: `${(step / 3) * 100}%`, height: '100%', background: '#06C755', transition: '0.3s' }} />
+    <div className="p-5 max-w-lg mx-auto font-sans antialiased text-gray-900">
+      
+      {/* 元のヘッダー：STEP 1 / 3 とプログレスバー */}
+      <header className="mb-8 text-center">
+        <div className="text-xs text-gray-500 tracking-wider">STEP {step} / 3</div>
+        <div className="h-1 bg-gray-100 mt-2 rounded-full overflow-hidden">
+          <div 
+            className="h-full bg-hanshin-green transition-all duration-300 ease-out rounded-full"
+            style={{ width: `${(step / 3) * 100}%` }}
+          />
         </div>
       </header>
 
+      {/* STEP 1: 性別 */}
       {step === 1 && (
-        <section>
-          <h2>性別を教えてください</h2>
-          <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
-            {['男性', '女性', 'その他'].map(g => (
+        <section className="space-y-6">
+          <h2 className="text-2xl font-bold tracking-tight text-gray-950">性別を教えてください</h2>
+          <div className="grid grid-cols-1 gap-3">
+            {['男性', '女性', '回答しない'].map(g => (
               <button 
                 key={g}
                 onClick={() => setData({ ...data, gender: g })}
-                style={{ flex: 1, padding: '15px', border: data.gender === g ? '2px solid #06C755' : '1px solid #ccc' }}
+                className={`w-full py-4 px-6 text-left border-2 rounded-xl font-semibold transition-all duration-150 active:scale-[0.98] ${
+                  data.gender === g 
+                    ? 'border-hanshin-green bg-green-50 text-hanshin-green shadow-inner' 
+                    : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50 text-gray-800'
+                }`}
               >
                 {g}
               </button>
             ))}
           </div>
-          <button onClick={handleNext} style={nextBtnStyle}>次へ</button>
+          <button onClick={handleNext} className="w-full py-4 bg-gray-950 text-white rounded-xl font-bold text-lg mt-10 hover:bg-gray-800 active:scale-95 transition-all shadow-md">
+            次へ進む
+          </button>
         </section>
       )}
 
+      {/* STEP 2: 年代 */}
       {step === 2 && (
-        <section>
-          <h2>年代を選択してください</h2>
-          <select 
-            value={data.age} 
-            onChange={(e) => setData({ ...data, age: e.target.value })}
-            style={{ width: '100%', padding: '12px', marginTop: '20px', fontSize: '16px' }}
-          >
-            <option value="">選択してください</option>
-            <option value="20代">20代</option>
-            <option value="30代">30代</option>
-            <option value="40代">40代</option>
-          </select>
-          <button onClick={handleNext} style={nextBtnStyle}>次へ</button>
+        <section className="space-y-6">
+          <h2 className="text-2xl font-bold tracking-tight text-gray-950">年代を選択してください</h2>
+          <div className="relative">
+            <select 
+              value={data.age} 
+              onChange={(e) => setData({ ...data, age: e.target.value })}
+              className="w-full p-4 border-2 border-gray-200 rounded-xl bg-white text-lg font-medium focus:border-hanshin-green focus:ring-2 focus:ring-green-100 appearance-none text-gray-900"
+            >
+              <option value="">選択してください</option>
+              {['20代', '30代', '40代', '50代以上'].map(a => (
+                <option key={a} value={a}>{a}</option>
+              ))}
+            </select>
+            {/* カスタム矢印アイコン */}
+            <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none text-gray-400">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+            </div>
+          </div>
+          <button onClick={handleNext} className="w-full py-4 bg-gray-950 text-white rounded-xl font-bold text-lg mt-10 hover:bg-gray-800 active:scale-95 transition-all shadow-md">
+            次へ進む
+          </button>
         </section>
       )}
 
+      {/* STEP 3: 最終確認（元のプレーンな確認画面へ） */}
       {step === 3 && (
-        <section className="animate-fade-in">
-          <h2 className="text-xl font-bold border-l-4 border-hanshin-green pl-3 mb-6">最終確認</h2>
+        <section className="space-y-8">
+          <h2 className="text-2xl font-bold tracking-tight text-gray-950">最終確認</h2>
           
-          {/* プロフィール表示カード */}
-          {profile && (
-            <div className="flex items-center space-x-4 bg-green-50 p-4 rounded-xl border border-green-100 mb-6">
-              <img 
-                src={profile.pictureUrl} 
-                alt="Profile" 
-                className="w-12 h-12 rounded-full border-2 border-white shadow-sm"
-              />
-              <div>
-                <p className="text-xs text-hanshin-green font-bold">回答者</p>
-                <p className="font-bold text-gray-800">{profile.displayName} 様</p>
-              </div>
-            </div>
-          )}
-
-          <div className="bg-white rounded-xl border border-gray-100 p-4 space-y-3 shadow-inner">
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-500">性別</span>
-              <span className="font-bold">{data.gender}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-500">年代</span>
-              <span className="font-bold">{data.age}</span>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
+            <p className="text-sm text-gray-600">以下の内容で登録します。</p>
+            <div className="border-t border-gray-100 pt-4 space-y-2">
+              <p className="text-gray-800"><span className="font-medium text-gray-500 mr-2">性別:</span> {data.gender}</p>
+              <p className="text-gray-800"><span className="font-medium text-gray-500 mr-2">年代:</span> {data.age}</p>
             </div>
           </div>
 
-          <label className="flex items-center space-x-3 mt-8 p-3 bg-gray-100 rounded-lg cursor-pointer">
+          <label className="flex items-center space-x-3 cursor-pointer p-1">
             <input 
               type="checkbox" 
-              className="w-5 h-5 accent-hanshin-green"
               checked={data.agreed} 
               onChange={(e) => setData({ ...data, agreed: e.target.checked })} 
+              className="w-5 h-5 rounded border-gray-300 text-hanshin-green focus:ring-hanshin-green"
             />
-            <span className="text-sm font-medium text-gray-700">内容を確認しました</span>
+            <span className="text-gray-700 font-medium">利用規約に同意する</span>
           </label>
-
-          <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t shadow-lg md:relative md:bg-transparent md:border-none md:shadow-none md:p-0 mt-8">
-            <button 
-              onClick={handleSubmit} 
-              disabled={!data.agreed}
-              className={`w-full font-bold py-4 rounded-full shadow-md transition-all text-lg ${
-                data.agreed ? 'bg-hanshin-green text-white active:scale-95' : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-              }`}
-            >
-              この内容で送信する
-            </button>
-          </div>
+          
+          <button 
+            onClick={handleSubmit} 
+            disabled={!data.agreed}
+            className={`w-full py-4 rounded-xl font-bold text-lg mt-10 transition-all shadow-md ${
+              data.agreed 
+                ? 'bg-hanshin-green text-white hover:bg-green-700 active:scale-95' 
+                : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+            }`}
+          >
+            登録を完了する
+          </button>
         </section>
       )}
     </div>
   );
-};
-
-const nextBtnStyle: React.CSSProperties = {
-  width: '100%', padding: '15px', background: '#000', color: '#fff', 
-  border: 'none', borderRadius: '8px', marginTop: '30px', fontWeight: 'bold'
 };
 
 export default App;
