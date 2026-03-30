@@ -101,7 +101,7 @@ const useSurveyForm = () => {
 };
 
 // ==========================================
-// 3. 共通ヘルパー & パーツ
+// 3. 共通ヘルパー & パーツ (変更なし)
 // ==========================================
 const triggerHaptic = (type: 'light' | 'medium' | 'error'): void => {
   if (typeof window === 'undefined' || !window.navigator.vibrate) return;
@@ -148,7 +148,7 @@ const PrimaryButton: React.FC<{
 );
 
 // ==========================================
-// 4. プログレスインジケーター (UDデザイン)
+// 4. プログレスインジケーター (配色: 現在=赤, その他=濃グレー)
 // ==========================================
 const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }) => {
   if (currentStep === 4) return null;
@@ -162,21 +162,20 @@ const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }
   return (
     <div className="w-full py-4 mb-6 animate-in fade-in duration-500">
       <div className="flex items-center justify-between relative max-w-xs mx-auto">
-        <div className="absolute top-5 left-0 right-0 h-1 bg-gray-200 z-0" />
-        <div 
-          className="absolute top-5 left-0 h-1 bg-hanshin-green z-10 transition-all duration-500"
-          style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}
-        />
+        {/* 背景ライン */}
+        <div className="absolute top-5 left-0 right-0 h-1 bg-gray-300 z-0" />
+        
         {steps.map((step) => {
           const isActive = currentStep === step.id;
           const isCompleted = currentStep > step.id;
+          
           return (
             <div key={step.id} className="flex flex-col items-center flex-1 relative z-20">
               <div 
                 className={`w-10 h-10 rounded-full flex items-center justify-center border-4 transition-all duration-300 ${
-                  isActive ? 'bg-hanshin-green border-green-200 text-white scale-110 shadow-md' :
-                  isCompleted ? 'bg-hanshin-green border-hanshin-green text-white' :
-                  'bg-white border-gray-200 text-gray-300'
+                  isActive ? 'bg-red-600 border-red-100 text-white scale-110 shadow-md' :
+                  isCompleted ? 'bg-gray-600 border-gray-600 text-white' :
+                  'bg-white border-gray-300 text-gray-400'
                 }`}
               >
                 {isCompleted ? (
@@ -186,7 +185,7 @@ const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }
                 )}
               </div>
               <span className={`text-[11px] mt-2 font-black transition-colors ${
-                isActive ? 'text-hanshin-green scale-110' : 'text-gray-400'
+                isActive ? 'text-red-600 scale-110' : 'text-gray-600'
               }`}>
                 {step.label}
               </span>
@@ -205,7 +204,7 @@ const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }
 const Step1Survey: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>) => void; errors: SurveyErrors; onNext: () => void; }> = ({ data, setData, errors, onNext }) => (
   <div className="animate-in fade-in duration-500 space-y-5">
     <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 space-y-8">
-      <h2 className="text-xl font-black text-gray-900 border-l-8 border-hanshin-green pl-3 mb-2">1. お客様について</h2>
+      <h2 className="text-xl font-black text-gray-900 border-l-8 border-red-600 pl-3 mb-2">1. お客様について</h2>
       <SelectionGroup label="性別" options={GENDER_OPTIONS} selectedValue={data.gender} onChange={(v) => setData({ gender: v })} error={errors.gender} />
       <SelectionGroup label="年代" options={AGE_OPTIONS} selectedValue={data.age} onChange={(v) => setData({ age: v })} error={errors.age} />
       <SelectionGroup label="お住まいの地域" options={PREF_OPTIONS} selectedValue={data.pref} onChange={(v) => setData({ pref: v })} error={errors.pref} textSizeClass="text-sm" />
@@ -217,19 +216,37 @@ const Step1Survey: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>
 const Step2Terms: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>) => void; hasScrolled: boolean; setHasScrolled: (s: boolean) => void; onNext: () => void; onBack: () => void; }> = ({ data, setData, hasScrolled, setHasScrolled, onNext, onBack }) => (
   <div className="animate-in slide-in-from-right duration-300 space-y-5">
     <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 space-y-6">
-      <h2 className="text-xl font-black text-gray-900 border-l-8 border-hanshin-green pl-3">2. 利用規約の同意</h2>
+      <h2 className="text-xl font-black text-gray-900 border-l-8 border-red-600 pl-3">2. 利用規約の同意</h2>
       <div className="bg-blue-50 rounded-2xl p-4 space-y-4 border border-blue-100">
-        <p className="text-sm text-blue-900 leading-snug font-bold">文章を一番下まで読み進めると、同意のチェックができるようになります。</p>
-        <div onScroll={(e) => { const t = e.currentTarget; if (t.scrollHeight - t.scrollTop <= t.clientHeight + 10) setHasScrolled(true); }}
-          className="h-56 bg-white border border-gray-300 rounded-xl p-4 text-[13px] overflow-y-scroll text-gray-700 leading-relaxed shadow-inner"
+        <p className="text-sm text-blue-900 leading-snug font-bold">
+          <span className="text-lg mr-1">⚠️</span>
+          文章を一番下まで読み進めると、同意のチェックができるようになります。
+        </p>
+        <div 
+          onScroll={(e) => { 
+            const t = e.currentTarget; 
+            // 判定を緩く(25px)修正
+            if (t.scrollHeight - t.scrollTop <= t.clientHeight + 25) {
+              setHasScrolled(true);
+            }
+          }}
+          className="h-64 bg-white border-2 border-gray-300 rounded-xl p-4 text-[13px] overflow-y-scroll text-gray-700 leading-relaxed shadow-inner touch-pan-y"
         >
           <strong>【重要：利用規約】</strong><br /><br />
-          取得したデータは、限定クーポンの配信および利便性向上のためにのみ利用します。法令を遵守し、適切に管理いたします。<br /><br />
-          <strong>一番下までお読みいただきありがとうございます。</strong>
+          第1条（目的）<br />
+          本規約は、阪神高速道路株式会社が提供するサービスについて規定するものです。<br /><br />
+          第2条（個人情報の取扱い）<br />
+          入力いただいた情報は、限定クーポンの配信および利便性向上のためにのみ利用します。法令を遵守し、適切に管理いたします。<br /><br />
+          第3条（禁止事項）<br />
+          他人の情報の使用や不正なアクセスを禁止します。<br /><br />
+          （以下、規約本文が続きます...）<br /><br />
+          本サービスをご利用いただくには、本規約への同意が必須となります。内容をご確認の上、チェックを入れてください。<br /><br />
+          ---<br /><br />
+          <strong>一番下までお読みいただきありがとうございます。これでチェックが可能になりました。</strong>
         </div>
         <label className={`flex items-center justify-center gap-4 py-3 px-4 rounded-xl transition-all border-2 ${
           !hasScrolled ? 'opacity-40 border-transparent bg-gray-100' : 
-          data.agreed ? 'bg-green-100 border-hanshin-green' : 'bg-white border-blue-300 shadow-md'
+          data.agreed ? 'bg-green-100 border-hanshin-green' : 'bg-white border-red-400 shadow-md animate-pulse'
         }`}>
           <input type="checkbox" checked={data.agreed} disabled={!hasScrolled} onChange={(e) => setData({ agreed: e.target.checked })} className="w-8 h-8 rounded accent-hanshin-green" />
           <span className="font-black text-gray-900 text-lg">規約に同意する</span>
@@ -246,9 +263,8 @@ const Step2Terms: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>)
 const Step3Confirm: React.FC<{ data: SurveyData; profile: UserProfile | null; loadingProfile: boolean; isSending: boolean; onSubmit: () => void; onBack: () => void; }> = ({ data, profile, loadingProfile, isSending, onSubmit, onBack }) => (
   <div className="animate-in slide-in-from-right duration-300 space-y-5">
     <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 space-y-8 text-center">
-      <h2 className="text-xl font-black text-gray-900 border-l-8 border-hanshin-green pl-3 text-left">3. 登録内容の最終確認</h2>
+      <h2 className="text-xl font-black text-gray-900 border-l-8 border-red-600 pl-3 text-left">3. 登録内容の最終確認</h2>
       
-      {/* loadingProfileをここで使用してエラーを解消 */}
       {loadingProfile ? (
         <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-100 animate-pulse">
           <div className="w-16 h-16 bg-gray-200 rounded-full" />
@@ -305,6 +321,7 @@ const App: React.FC = () => {
 
   return (
     <div className="bg-gray-50 min-h-screen font-sans text-gray-900 pb-12 overflow-x-hidden select-none">
+      
       <header className="bg-white pt-8 pb-8 px-8 text-center border-b border-gray-100 shadow-sm mb-4">
         <h1 className="text-2xl font-black text-gray-900 mb-3 tracking-tighter">利用登録・規約への同意</h1>
         <p className="text-[13px] leading-relaxed text-gray-500 font-bold">
