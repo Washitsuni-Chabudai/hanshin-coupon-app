@@ -325,7 +325,7 @@ const App: React.FC = () => {
       <header className="bg-white pt-8 pb-8 px-8 text-center border-b border-gray-100 shadow-sm mb-4">
         <h1 className="text-2xl font-black text-gray-900 mb-3 tracking-tighter">利用登録・規約への同意</h1>
         <p className="text-[13px] leading-relaxed text-gray-500 font-bold">
-          阪神高速の限定クーポンをお届けするため、<br />以下の入力と同意をお願いいたします。
+          本サービスをご利用いただきありがとうございます。<br />阪神高速道路の走行実績に応じた限定クーポンをお届けするため、<br />プロフィールの入力と利用規約への同意をお願いいたします。
         </p>
       </header>
 
