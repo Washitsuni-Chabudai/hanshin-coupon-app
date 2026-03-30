@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import liff from '@line/liff';
 
 // ==========================================
-// 1. 型定義 & 定数 (Approach 3: データの分離)
+// 1. 型定義 & 定数
 // ==========================================
 interface SurveyData {
   gender: string;
@@ -21,10 +21,10 @@ const AGE_OPTIONS = ['10・20代', '30代', '40代', '50代', '60代以上'];
 const PREF_OPTIONS = ['大阪府', '兵庫県', '京都府', '奈良県', '滋賀県', '和歌山県', '関西以外'];
 
 // ==========================================
-// 2. 共通パーツ (Approach 1: UIのコンポーネント化)
+// 2. 共通パーツ
 // ==========================================
 
-// 選択ボタンのグループ（性別・年代・居住地で共通利用）
+// 選択ボタンのグループ（エラー表示位置を修正）
 const SelectionGroup: React.FC<{
   label: string;
   options: string[];
@@ -34,9 +34,11 @@ const SelectionGroup: React.FC<{
   textSizeClass?: string;
 }> = ({ label, options, selectedValue, onChange, error, textSizeClass = "" }) => (
   <div className="space-y-3 text-left">
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 flex-wrap">
       <label className="font-bold text-sm">{label}</label>
       <span className="bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded">必須</span>
+      {/* 改善：エラーメッセージを必須ラベルの横に表示 */}
+      {error && <span className="text-red-500 text-[11px] font-bold animate-fade-in">! {error}</span>}
     </div>
     <div className={`grid grid-cols-2 gap-2 ${textSizeClass}`}>
       {options.map((option, index) => {
@@ -55,33 +57,31 @@ const SelectionGroup: React.FC<{
         );
       })}
     </div>
-    {error && <p className="text-red-500 text-[10px] font-bold">！{error}</p>}
   </div>
 );
 
-// 下部のプライマリボタン（白背景・緑枠・緑文字）
 const PrimaryButton: React.FC<{
   onClick: () => void;
   label: string;
   disabled?: boolean;
+  loading?: boolean;
   className?: string;
-}> = ({ onClick, label, disabled = false, className = "" }) => (
+}> = ({ onClick, label, disabled = false, loading = false, className = "" }) => (
   <button
     onClick={onClick}
-    disabled={disabled}
+    disabled={disabled || loading}
     className={`w-full py-5 border-2 rounded-xl font-bold text-lg shadow-sm active:scale-95 transition-all ${
-      disabled ? 'bg-gray-100 border-gray-200 text-gray-300' : 'bg-white border-hanshin-green text-hanshin-green hover:bg-green-50'
+      disabled || loading ? 'bg-gray-50 border-gray-100 text-gray-300' : 'bg-white border-hanshin-green text-hanshin-green hover:bg-green-50'
     } ${className}`}
   >
-    {label}
+    {loading ? "送信中..." : label}
   </button>
 );
 
 // ==========================================
-// 3. 各ステップの画面 (Approach 2: 画面分割)
+// 3. 各ステップの画面
 // ==========================================
 
-// --- STEP 1: アンケート ---
 const Step1Survey: React.FC<{
   data: SurveyData;
   setData: (d: SurveyData) => void;
@@ -102,7 +102,6 @@ const Step1Survey: React.FC<{
   </div>
 );
 
-// --- STEP 2: 規約同意 ---
 const Step2Terms: React.FC<{
   data: SurveyData;
   setData: (d: SurveyData) => void;
@@ -128,18 +127,13 @@ const Step2Terms: React.FC<{
           className="h-48 bg-white border border-gray-200 rounded-lg p-4 text-[11px] overflow-y-scroll text-gray-600 leading-relaxed"
         >
           <strong>【利用規約】</strong><br /><br />
-          <strong>第1条（目的）</strong><br />本規約は、阪神高速道路株式会社が提供する本サービスの利用条件を定めるものです。<br /><br />
-          <strong>第2条（個人情報の取扱い）</strong><br />取得したデータは厳重に管理し、法令に基づく場合を除き、第三者への提供は行いません。<br /><br />
-          <strong>第3条（サービスの停止）</strong><br />当社は事前の通知なくサービスを停止することがあります。<br /><br />
-          （...中略...）<br /><br />
-          <strong>第10条（同意）</strong><br />内容を確認しました。
+          第1条から第10条まで、阪神高速の利用におけるルールを記載しています...（以下略）
         </div>
         <label className={`flex items-center justify-center gap-3 py-2 transition-opacity ${!hasScrolled ? 'opacity-30' : 'opacity-100 cursor-pointer'}`}>
           <input type="checkbox" checked={data.agreed} disabled={!hasScrolled} onChange={(e) => setData({ ...data, agreed: e.target.checked })} className="w-6 h-6 rounded accent-hanshin-green" />
           <span className="font-bold text-gray-800">規約に同意する</span>
         </label>
       </div>
-      {errors.agreed && <p className="text-red-500 text-xs text-center font-bold animate-pulse">！{errors.agreed}</p>}
     </div>
     <div className="flex gap-3">
       <button onClick={onBack} className="flex-1 py-4 bg-white border-2 border-gray-100 text-gray-400 rounded-xl font-bold active:scale-95">戻る</button>
@@ -148,16 +142,16 @@ const Step2Terms: React.FC<{
   </div>
 );
 
-// --- STEP 3: 最終確認 ---
 const Step3Confirm: React.FC<{
   data: SurveyData;
   profile: UserProfile | null;
+  isSending: boolean;
   onSubmit: () => void;
   onBack: () => void;
-}> = ({ data, profile, onSubmit, onBack }) => (
+}> = ({ data, profile, isSending, onSubmit, onBack }) => (
   <div className="animate-in slide-in-from-right duration-300 space-y-4">
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 space-y-8">
-      <h2 className="text-2xl font-bold text-center text-gray-900 tracking-tighter">登録内容の確認</h2>
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 space-y-8 text-center">
+      <h2 className="text-2xl font-bold text-gray-900 tracking-tighter">登録内容の確認</h2>
       {profile && (
         <div className="flex flex-col items-center gap-3 pb-6 border-b border-gray-100">
           <img src={profile.pictureUrl} className="w-20 h-20 rounded-full border-4 border-green-50 shadow-md" alt="profile" />
@@ -174,21 +168,33 @@ const Step3Confirm: React.FC<{
       </div>
       <div className="flex gap-3 pt-4">
         <button onClick={onBack} className="flex-1 py-4 bg-white border-2 border-gray-100 text-gray-400 rounded-xl font-bold active:scale-95">戻る</button>
-        <PrimaryButton label="この内容で登録する" onClick={onSubmit} className="flex-[2]" />
+        <PrimaryButton label="この内容で登録する" onClick={onSubmit} loading={isSending} className="flex-[2]" />
       </div>
     </div>
   </div>
 );
 
+const Step4Success: React.FC = () => (
+  <div className="animate-in zoom-in duration-500 py-12 px-6 text-center space-y-6 bg-white rounded-3xl shadow-sm border border-gray-100">
+    <div className="w-20 h-20 bg-green-100 text-hanshin-green rounded-full flex items-center justify-center mx-auto mb-4">
+      <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path></svg>
+    </div>
+    <h2 className="text-2xl font-bold text-gray-900">登録が完了しました！</h2>
+    <p className="text-gray-500 text-sm leading-relaxed">ご協力ありがとうございました。<br />本画面を閉じて、阪神高速サービスをお楽しみください。</p>
+    <button onClick={() => liff.closeWindow()} className="w-full py-4 bg-gray-900 text-white rounded-xl font-bold shadow-lg active:scale-95 transition-all">画面を閉じる</button>
+  </div>
+);
+
 // ==========================================
-// 4. メインアプリケーション (Controller)
+// 4. メインアプリケーション
 // ==========================================
 const App: React.FC = () => {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [data, setData] = useState<SurveyData>({ gender: '', age: '', pref: '', agreed: false });
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [hasScrolled, setHasScrolled] = useState(false);
+  const [isSending, setIsSending] = useState(false);
 
   useEffect(() => {
     liff.init({ liffId: import.meta.env.VITE_LIFF_ID }).then(() => {
@@ -198,31 +204,48 @@ const App: React.FC = () => {
 
   const validateStep1 = () => {
     const e: { [key: string]: string } = {};
-    if (!data.gender) e.gender = '性別を選択してください';
-    if (!data.age) e.age = '年代を選択してください';
-    if (!data.pref) e.pref = '居住地を選択してください';
+    if (!data.gender) e.gender = '未選択';
+    if (!data.age) e.age = '未選択';
+    if (!data.pref) e.pref = '未選択';
     setErrors(e);
+    if (Object.keys(e).length > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
     return Object.keys(e).length === 0;
   };
 
   const handleSubmit = async () => {
+    setIsSending(true);
     try {
       await liff.sendMessages([{ type: 'text', text: `【利用登録】\n性別: ${data.gender}\n年代: ${data.age}\n居住地: ${data.pref}` }]);
-      liff.closeWindow();
-    } catch { alert("LINEアプリ内で送信してください。"); }
+      setStep(4); // 完了画面へ
+    } catch { 
+      alert("送信に失敗しました。LINE内で操作してください。"); 
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
     <div className="bg-gray-50 min-h-screen font-sans text-gray-800 pb-10 overflow-x-hidden">
+      {/* 改善：プログレスバーの追加 */}
+      {step < 4 && (
+        <div className="fixed top-0 left-0 w-full h-1 bg-gray-100 z-50">
+          <div 
+            className="h-full bg-hanshin-green transition-all duration-500 ease-out" 
+            style={{ width: `${(step / 3) * 100}%` }}
+          />
+        </div>
+      )}
+
       <div className="bg-white px-6 py-6 text-center border-b border-gray-100 shadow-sm mb-4">
         <h1 className="text-xl font-bold text-gray-900 mb-2 tracking-tighter">利用登録・規約への同意</h1>
-        <p className="text-[12px] leading-relaxed text-gray-500">阪神高速道路の限定クーポンをお届けするため、プロフィールの入力と規約への同意をお願いいたします。</p>
+        <p className="text-[12px] leading-relaxed text-gray-500 italic">Step {step <= 3 ? step : 3} of 3</p>
       </div>
 
       <main className="px-4 max-w-md mx-auto">
         {step === 1 && <Step1Survey data={data} setData={setData} errors={errors} onNext={() => validateStep1() && setStep(2)} />}
-        {step === 2 && <Step2Terms data={data} setData={setData} hasScrolled={hasScrolled} setHasScrolled={setHasScrolled} errors={errors} onNext={() => data.agreed && setStep(3)} onBack={() => setStep(1)} />}
-        {step === 3 && <Step3Confirm data={data} profile={profile} onSubmit={handleSubmit} onBack={() => setStep(2)} />}
+        {step === 2 && <Step2Terms data={data} setData={setData} hasScrolled={hasScrolled} setHasScrolled={setHasScrolled} errors={errors} onNext={() => setStep(3)} onBack={() => setStep(1)} />}
+        {step === 3 && <Step3Confirm data={data} profile={profile} isSending={isSending} onSubmit={handleSubmit} onBack={() => setStep(2)} />}
+        {step === 4 && <Step4Success />}
       </main>
     </div>
   );
