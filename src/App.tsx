@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import liff from '@line/liff';
 
 // ==========================================
@@ -23,7 +23,7 @@ const AGE_OPTIONS = ['10・20代', '30代', '40代', '50代', '60代以上'];
 const PREF_OPTIONS = ['大阪府', '兵庫県', '京都府', '奈良県', '滋賀県', '和歌山県', '関西以外'];
 
 // ==========================================
-// 2. カスタムフック (変更なし)
+// 2. カスタムフック
 // ==========================================
 const useLiff = (liffId: string) => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -53,11 +53,17 @@ const useSurveyForm = () => {
   const [errors, setErrors] = useState<SurveyErrors>({});
   const [isSending, setIsSending] = useState(false);
 
-  const errorRefs: Record<keyof Omit<SurveyData, 'agreed'>, React.RefObject<HTMLDivElement>> = {
-    gender: useRef<HTMLDivElement>(null),
-    age: useRef<HTMLDivElement>(null),
-    pref: useRef<HTMLDivElement>(null),
-  };
+  // ESLintエラー回避のため、Refを個別に定義
+  const genderRef = useRef<HTMLDivElement>(null);
+  const ageRef = useRef<HTMLDivElement>(null);
+  const prefRef = useRef<HTMLDivElement>(null);
+
+  // オブジェクトをuseMemoで固定する
+  const errorRefs = useMemo(() => ({
+    gender: genderRef,
+    age: ageRef,
+    pref: prefRef,
+  }), []);
 
   useEffect(() => {
     localStorage.setItem('hs_survey_data', JSON.stringify(data));
@@ -169,21 +175,28 @@ const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }
 };
 
 // ==========================================
-// 5. 各ステップの画面 (変更なし)
+// 5. 各ステップの画面
 // ==========================================
-const Step1Survey: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>) => void; errors: SurveyErrors; onNext: () => void; errorRefs: Record<string, React.RefObject<HTMLDivElement>>; }> = ({ data, setData, errors, onNext, errorRefs }) => (
-  <div className="animate-in fade-in pb-28 space-y-4">
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-6">
-      <h2 className="text-lg font-black text-gray-900 border-l-4 border-blue-800 pl-3">1. お客様について</h2>
-      <SelectionGroup ref={errorRefs.gender} label="性別" options={GENDER_OPTIONS} selectedValue={data.gender} onChange={(v) => setData({ gender: v })} error={errors.gender} />
-      <SelectionGroup ref={errorRefs.age} label="年代" options={AGE_OPTIONS} selectedValue={data.age} onChange={(v) => setData({ age: v })} error={errors.age} />
-      <SelectionGroup ref={errorRefs.pref} label="お住まい" options={PREF_OPTIONS} selectedValue={data.pref} onChange={(v) => setData({ pref: v })} error={errors.pref} textSizeClass="text-sm" />
+const Step1Survey: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>) => void; errors: SurveyErrors; onNext: () => void; errorRefs: Record<string, React.RefObject<HTMLDivElement>>; }> = ({ data, setData, errors, onNext, errorRefs }) => {
+  // ESLintエラーの修正: 依存配列に errorRefs を追加
+  useEffect(() => {
+    errorRefs.gender.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [errorRefs]);
+
+  return (
+    <div className="animate-in fade-in pb-32 space-y-4">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-6">
+        <h2 className="text-lg font-black text-gray-900 border-l-4 border-blue-800 pl-3">1. お客様について</h2>
+        <SelectionGroup ref={errorRefs.gender} label="性別" options={GENDER_OPTIONS} selectedValue={data.gender} onChange={(v) => setData({ gender: v })} error={errors.gender} />
+        <SelectionGroup ref={errorRefs.age} label="年代" options={AGE_OPTIONS} selectedValue={data.age} onChange={(v) => setData({ age: v })} error={errors.age} />
+        <SelectionGroup ref={errorRefs.pref} label="お住まい" options={PREF_OPTIONS} selectedValue={data.pref} onChange={(v) => setData({ pref: v })} error={errors.pref} textSizeClass="text-sm" />
+      </div>
+      <div className="fixed bottom-0 left-0 right-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-gray-50/90 backdrop-blur-md border-t border-gray-200 z-40">
+        <button onClick={onNext} className="w-full py-4 bg-blue-800 text-white rounded-xl font-black text-lg shadow-lg active:scale-95 transition-all">次へ進む</button>
+      </div>
     </div>
-    <div className="fixed bottom-0 left-0 right-0 p-4 bg-gray-50/90 backdrop-blur-md border-t border-gray-200 z-40">
-      <button onClick={onNext} className="w-full py-4 bg-blue-800 text-white rounded-xl font-black text-lg shadow-lg active:scale-95 transition-all">次へ進む</button>
-    </div>
-  </div>
-);
+  );
+};
 
 const Step2Terms: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>) => void; hasScrolled: boolean; setHasScrolled: (s: boolean) => void; onNext: () => void; onBack: () => void; }> = ({ data, setData, hasScrolled, setHasScrolled, onNext, onBack }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -195,7 +208,7 @@ const Step2Terms: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>)
   }, [setHasScrolled]);
 
   return (
-    <div className="animate-in slide-in-from-right pb-28 space-y-4">
+    <div className="animate-in slide-in-from-right pb-32 space-y-4">
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
         <h2 className="text-lg font-black text-gray-900 border-l-4 border-blue-800 pl-3">2. 利用規約</h2>
         <div className="bg-blue-50 rounded-xl p-3 border border-blue-100">
@@ -210,7 +223,7 @@ const Step2Terms: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>)
           </label>
         </div>
       </div>
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gray-50/90 backdrop-blur-md border-t border-gray-200 z-40 flex gap-3">
+      <div className="fixed bottom-0 left-0 right-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-gray-50/90 backdrop-blur-md border-t border-gray-200 z-40 flex gap-3">
         <button onClick={onBack} className="flex-1 py-4 bg-white border-2 border-gray-200 text-gray-500 rounded-xl font-bold text-base active:scale-95">戻る</button>
         <button onClick={onNext} disabled={!data.agreed} className={`flex-[2] py-4 rounded-xl font-black text-lg shadow-lg active:scale-95 transition-all ${data.agreed ? 'bg-blue-800 text-white' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>次へ進む</button>
       </div>
@@ -219,7 +232,7 @@ const Step2Terms: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>)
 };
 
 const Step3Confirm: React.FC<{ data: SurveyData; profile: UserProfile | null; loadingProfile: boolean; isSending: boolean; onSubmit: () => void; onBack: () => void; }> = ({ data, profile, loadingProfile, isSending, onSubmit, onBack }) => (
-  <div className="animate-in slide-in-from-right pb-28 space-y-4">
+  <div className="animate-in slide-in-from-right pb-32 space-y-4">
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-6">
       <h2 className="text-lg font-black text-gray-900 border-l-4 border-blue-800 pl-3">3. 最終確認</h2>
       {loadingProfile ? <div className="h-20 bg-gray-50 rounded-xl animate-pulse" /> : profile && (
@@ -234,7 +247,7 @@ const Step3Confirm: React.FC<{ data: SurveyData; profile: UserProfile | null; lo
         ))}
       </div>
     </div>
-    <div className="fixed bottom-0 left-0 right-0 p-4 bg-gray-50/90 backdrop-blur-md border-t border-gray-200 z-40 flex gap-3">
+    <div className="fixed bottom-0 left-0 right-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-gray-50/90 backdrop-blur-md border-t border-gray-200 z-40 flex gap-3">
       <button onClick={onBack} className="flex-1 py-4 bg-white border-2 border-gray-200 text-gray-500 rounded-xl font-bold text-base active:scale-95">戻る</button>
       <button onClick={onSubmit} disabled={isSending} className="flex-[2] py-4 bg-blue-800 text-white rounded-xl font-black text-lg shadow-lg active:scale-95 transition-all">{isSending ? '送信中...' : 'この内容で登録'}</button>
     </div>
@@ -242,7 +255,7 @@ const Step3Confirm: React.FC<{ data: SurveyData; profile: UserProfile | null; lo
 );
 
 // ==========================================
-// 6. メイン (ヘッダーの余白を調整)
+// 6. メイン
 // ==========================================
 const App: React.FC = () => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -250,19 +263,20 @@ const App: React.FC = () => {
   const { profile, loadingProfile } = useLiff(import.meta.env.VITE_LIFF_ID);
   const { data, errors, updateData, validateStep1, sendToLine, isSending, errorRefs } = useSurveyForm();
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
+
   return (
     <div className="bg-gray-50 min-h-screen font-sans text-gray-900 select-none overflow-x-hidden">
       
-      {/* 1. プログレスバー (fixed) */}
       <ProgressSteps currentStep={step} />
 
-      {/* 2. ヘッダー (pt-20を追加してプログレスバーとの被りを解消) */}
       <header className="bg-white pt-20 pb-4 px-8 text-center border-b border-gray-100 shadow-sm">
         <h1 className="text-xl font-black text-gray-900 tracking-tighter">利用登録・規約同意</h1>
         <p className="text-[11px] leading-relaxed text-gray-500 font-bold mt-1">阪神高速道路の走行実績に応じた限定クーポンをお届けするため、<br />プロフィールの入力と利用規約への同意をお願いします。</p>
       </header>
 
-      {/* 3. コンテンツエリア */}
       <main className="px-5 max-w-md mx-auto pt-4">
         {step === 1 && <Step1Survey data={data} setData={updateData} errors={errors} onNext={() => validateStep1() && setStep(2)} errorRefs={errorRefs} />}
         {step === 2 && <Step2Terms data={data} setData={updateData} hasScrolled={hasScrolled} setHasScrolled={setHasScrolled} onNext={() => setStep(3)} onBack={() => setStep(1)} />}
