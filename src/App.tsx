@@ -2,8 +2,32 @@ import React, { useState, useEffect, useMemo } from 'react';
 import liff from '@line/liff';
 
 // ==========================================
-// 1. 型定義 & 定数
+// 1. 定数・デザイン定義 (Tailwind風に管理)
 // ==========================================
+const COLORS = {
+  hanshin: '#009944',
+  line: '#06C755',
+  lineDark: '#05a848',
+  once: { bg: '#FFF0ED', text: '#FF5252' },
+  repeat: { bg: '#E3F2FD', text: '#1976D2' },
+};
+
+const LAYOUTS = [
+  { id: 1, label: '1. Standard' },
+  { id: 2, label: '2. Horizontal' },
+  { id: 3, label: '3. Grid' },
+  { id: 4, label: '4. Modern' },
+  { id: 5, label: '5. Minimal' },
+];
+
+const REGIONS = [
+  { id: 'all', label: 'すべて' },
+  { id: 'osaka', label: '大阪エリア' },
+  { id: 'hyogo', label: '兵庫エリア' },
+  { id: 'kyoto', label: '京都エリア' },
+  { id: 'other', label: 'その他のエリア' },
+];
+
 interface Coupon {
   id: number;
   name: string;
@@ -15,34 +39,172 @@ interface Coupon {
   img: string;
 }
 
-const REGIONS = [
-  { id: 'all', label: 'すべて' },
-  { id: 'osaka', label: '大阪エリア' },
-  { id: 'hyogo', label: '兵庫エリア' },
-  { id: 'kyoto', label: '京都エリア' },
-  { id: 'other', label: 'その他のエリア' },
-];
-
-const LAYOUTS = [
-  { id: 1, label: '1. Standard' },
-  { id: 2, label: '2. Horizontal' }, // パターン2
-  { id: 3, label: '3. Grid' },
-  { id: 4, label: '4. Modern' },
-  { id: 5, label: '5. Minimal' },
-];
+// ==========================================
+// 2. ユーティリティ (日付計算・ラベル)
+// ==========================================
+const utils = {
+  getExpiryStatus: (dateStr: string) => {
+    const today = new Date('2026-03-27'); // デモ基準日
+    const expiry = new Date(dateStr);
+    const diff = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    
+    if (diff >= 0 && diff <= 3) return { text: `あと${diff}日！`, isUrgent: true };
+    return { text: "2026.05.31まで", isUrgent: false };
+  },
+  getRegionPrefix: (region: string) => {
+    const labels: Record<string, string> = { 
+      osaka: '【大阪】', hyogo: '【兵庫】', kyoto: '【京都】', other: '【その他】', all: '【共通】' 
+    };
+    return labels[region] || '';
+  }
+};
 
 // ==========================================
-// 2. メインコンポーネント
+// 3. カスタムフック (ロジック抽出)
 // ==========================================
-const App: React.FC = () => {
-  const [activeLayout, setActiveLayout] = useState(2); // デフォルトをパターン2に設定
+const useCouponApp = () => {
+  const [activeLayout, setActiveLayout] = useState(2);
   const [filter, setFilter] = useState('all');
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // クーポンデータ
-  const coupons: Coupon[] = useMemo(() => [
+  useEffect(() => {
+    liff.init({ liffId: import.meta.env.VITE_LIFF_ID })
+      .then(() => setLoading(false))
+      .catch(console.error);
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleIssue = async (coupon: Coupon) => {
+    if (!liff.isInClient()) {
+      showToast("ブラウザ版のため送信をスキップしました");
+      setSelectedCoupon(null);
+      return;
+    }
+    try {
+      await liff.sendMessages([{ type: 'text', text: `${coupon.name}を発行しました。` }]);
+      setSelectedCoupon(null);
+      showToast("発行しました！トーク画面を確認してください");
+    } catch {
+      showToast("送信エラーが発生しました");
+    }
+  };
+
+  return {
+    state: { loading, activeLayout, filter, selectedCoupon, toast },
+    actions: { setActiveLayout, setFilter, setSelectedCoupon, handleIssue },
+  };
+};
+
+// ==========================================
+// 4. 内部コンポーネント (UIパーツ)
+// ==========================================
+
+// 共通バッジ
+const Badge: React.FC<{ type: 'once' | 'repeat' }> = ({ type }) => (
+  <span className="text-[10px] px-1.5 py-0.5 rounded font-bold" 
+    style={{ backgroundColor: COLORS[type].bg, color: COLORS[type].text }}>
+    {type === 'once' ? '1回限り' : '何度でも'}
+  </span>
+);
+
+// 発行済みタグ
+const IssuedTag: React.FC<{ mini?: boolean }> = ({ mini }) => (
+  <div className={`absolute bg-black/75 text-white font-bold rounded z-10 ${
+    mini ? 'text-[8px] px-1 py-0.5 top-0.5 right-0.5' : 'text-[11px] px-2 py-0.5 top-2 right-2'
+  }`}>
+    {mini ? '済' : '発行済み'}
+  </div>
+);
+
+// クーポンカード (レイアウト別の出し分けを整理)
+const CouponCard: React.FC<{ coupon: Coupon; layout: number; onOpen: (c: Coupon) => void }> = ({ coupon, layout, onOpen }) => {
+  const expiry = utils.getExpiryStatus(coupon.expiry);
+  const prefix = utils.getRegionPrefix(coupon.region);
+  const imgUrl = `https://picsum.photos/seed/hanshin-${coupon.img}/1000/665`;
+
+  // パターン2: Horizontal (横型)
+  if (layout === 2) {
+    return (
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex h-[135px] overflow-hidden animate-in fade-in slide-in-from-right-4">
+        <div className="w-[130px] relative flex-shrink-0 bg-gray-200">
+          <img src={imgUrl} className="w-full h-full object-cover" alt="" />
+          {coupon.issued && <IssuedTag />}
+        </div>
+        <div className="p-2.5 flex-1 flex flex-col justify-between">
+          <div>
+            <Badge type={coupon.type} />
+            <h3 className="text-[13px] font-bold mt-1 leading-tight text-gray-900">
+              <span style={{ color: COLORS.hanshin }}>{prefix}</span>{coupon.name}
+            </h3>
+          </div>
+          <div className="flex justify-between items-end">
+            <span className="text-[11px] text-gray-400 font-bold mb-1">{expiry.text}</span>
+            <button onClick={() => onOpen(coupon)} className="text-white text-[13px] font-bold px-4 py-1.5 rounded-lg active:translate-y-[2px] transition-all"
+              style={{ backgroundColor: COLORS.line, boxShadow: `0 3px 0 ${COLORS.lineDark}` }}>発行</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // パターン5: Minimal
+  if (layout === 5) {
+    return (
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex items-center p-3 gap-3 animate-in fade-in">
+        <div className="w-[70px] h-[46px] relative rounded flex-shrink-0 bg-gray-200 overflow-hidden">
+          <img src={imgUrl} className="w-full h-full object-cover" alt="" />
+          {coupon.issued && <IssuedTag mini />}
+        </div>
+        <div className="flex-1">
+          <Badge type={coupon.type} />
+          <h3 className="font-bold text-sm leading-tight mt-1">
+            <span style={{ color: COLORS.hanshin }}>{prefix}</span>{coupon.name}
+          </h3>
+        </div>
+        <button onClick={() => onOpen(coupon)} className="text-white px-4 py-1.5 rounded-lg font-bold text-xs" style={{ backgroundColor: COLORS.line }}>発行</button>
+      </div>
+    );
+  }
+
+  // その他 (Standard, Grid, Modern)
+  const isGrid = layout === 3;
+  const isModern = layout === 4;
+  return (
+    <div className={`bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden animate-in fade-in ${isModern ? 'mb-6 border-none shadow-none' : ''}`}>
+      <div className={`relative bg-gray-200 overflow-hidden aspect-[1000/665] ${isModern ? 'rounded-2xl shadow-lg' : ''}`}>
+        <img src={imgUrl} className="w-full h-full object-cover" alt="" />
+        {coupon.issued && <IssuedTag />}
+      </div>
+      <div className={isModern ? 'py-3 px-1' : 'p-3'}>
+        <Badge type={coupon.type} />
+        <h3 className={`font-bold leading-tight mt-1 ${isGrid ? 'text-[12px] h-[36px]' : isModern ? 'text-lg' : 'text-base'}`}>
+          <span style={{ color: COLORS.hanshin }}>{prefix}</span>{coupon.name}
+        </h3>
+        <div className="flex justify-between text-[12px] mt-2 text-gray-400 font-bold items-center">
+          <span>有効期限</span>
+          <span className={expiry.isUrgent ? 'text-red-600' : ''}>{expiry.text}</span>
+        </div>
+        <button onClick={() => onOpen(coupon)} className="w-full mt-3 py-2.5 text-white rounded-lg font-bold text-sm active:scale-95 transition-transform"
+          style={{ backgroundColor: COLORS.line, boxShadow: `0 3px 0 ${COLORS.lineDark}` }}>発行</button>
+      </div>
+    </div>
+  );
+};
+
+// ==========================================
+// 5. メインアプリ
+// ==========================================
+const App: React.FC = () => {
+  const { state, actions } = useCouponApp();
+
+  // クーポンデータ (useMemoでメモ化)
+  const allCoupons: Coupon[] = useMemo(() => [
     { id: 1, name: "PA限定挽きたてコーヒー100円引", type: "once", region: "all", issued: true, expiry: '2026-05-31', desc: "全PAの自動販売機・カフェで利用可能。", img: "coffee" },
     { id: 2, name: "ハイオク・レギュラー 5円/L引き", type: "repeat", region: "hyogo", issued: false, expiry: '2026-03-29', desc: "兵庫エリアの対象ガソリンスタンドで何度でも。", img: "gas" },
     { id: 3, name: "名物たこ焼きセット100円OFF", type: "once", region: "osaka", issued: false, expiry: '2026-05-31', desc: "大阪PA内のフードコート限定メニューです。", img: "food" },
@@ -55,65 +217,33 @@ const App: React.FC = () => {
     { id: 10, name: "リフレッシュマッサージ10分延長", type: "once", region: "other", issued: false, expiry: '2026-12-31', desc: "運転の疲れを癒やすリラクゼーションコーナーで利用可能。", img: "relax" }
   ], []);
 
-  useEffect(() => {
-    liff.init({ liffId: import.meta.env.VITE_LIFF_ID }).then(() => {
-      setLoading(false);
-    }).catch(console.error);
-  }, []);
+  const filteredCoupons = allCoupons.filter(c => state.filter === 'all' || c.region === state.filter || c.region === 'all');
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
-  };
-
-  const handleIssue = async (coupon: Coupon) => {
-    const messageText = `${coupon.name}を発行しました。`;
-    if (!liff.isInClient()) {
-      showToast("ブラウザ版のため送信をスキップしました");
-      setSelectedCoupon(null);
-      return;
-    }
-
-    try {
-      await liff.sendMessages([{ type: 'text', text: messageText }]);
-      setSelectedCoupon(null);
-      showToast("発行しました！トーク画面を確認してください");
-    } catch (error) {
-      showToast("送信エラーが発生しました");
-    }
-  };
-
-  const filteredCoupons = coupons.filter(c => filter === 'all' || c.region === filter || c.region === 'all');
-
-  const getRegionLabel = (region: string) => {
-    const labels: Record<string, string> = { osaka: '【大阪】', hyogo: '【兵庫】', kyoto: '【京都】', other: '【その他】', all: '【共通】' };
-    return labels[region] || '';
-  };
-
-  if (loading) return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  if (state.loading) return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
 
   return (
-    <div className="bg-[#F5F7F9] min-h-screen font-sans text-gray-900 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+    <div className="bg-[#F5F7F9] min-h-screen pb-[calc(1rem+env(safe-area-inset-bottom))]">
       
-      {/* トースト */}
-      {toast && (
+      {/* トースト表示 */}
+      {state.toast && (
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[5000] bg-black/80 text-white px-6 py-3 rounded-full text-sm font-bold animate-in fade-in slide-in-from-bottom-4">
-          {toast}
+          {state.toast}
         </div>
       )}
 
-      {/* デモ用ナビ */}
-      <div className="flex bg-[#333] overflow-x-auto p-1.5 gap-1.5 sticky top-0 z-[2000]">
+      {/* デモ用レイアウト切替 */}
+      <div className="flex bg-[#333] overflow-x-auto p-1.5 gap-1.5 sticky top-0 z-[2000] no-scrollbar">
         {LAYOUTS.map(l => (
-          <button key={l.id} onClick={() => setActiveLayout(l.id)}
-            className={`flex-shrink-0 px-3 py-1.5 text-[10px] rounded transition-colors ${activeLayout === l.id ? 'bg-[#06C755] text-white' : 'bg-[#555] text-gray-300'}`}>
+          <button key={l.id} onClick={() => actions.setActiveLayout(l.id)}
+            className={`flex-shrink-0 px-3 py-1.5 text-[10px] rounded transition-colors ${state.activeLayout === l.id ? 'text-white' : 'bg-[#555] text-gray-300'}`}
+            style={state.activeLayout === l.id ? { backgroundColor: COLORS.line } : {}}>
             {l.label}
           </button>
         ))}
       </div>
 
-      {/* ガイド */}
-      <section className="bg-white m-2 p-4 rounded-xl border-2 border-[#E8EFF5]">
+      {/* ガイドセクション */}
+      <section className="bg-white m-3 p-4 rounded-xl border-2 border-[#E8EFF5]">
         <h2 className="text-[15px] font-bold mb-3 text-center">クーポンの受け取り・利用方法</h2>
         <div className="space-y-2">
           {[
@@ -121,136 +251,57 @@ const App: React.FC = () => {
             { n: 2, t: "クーポンを獲得する", s: "届いたクーポン内の獲得ボタンを押すと、保存が完了します。" },
             { n: 3, t: "マイクーポンから使う", s: "保存したクーポンは「マイクーポン」からいつでも使えます。" }
           ].map(step => (
-            <div key={step.n} className="flex items-start gap-3 text-sm">
-              <div className="w-5 h-5 bg-[#009944] text-white rounded-full flex items-center justify-center flex-shrink-0 font-bold text-[12px] mt-0.5">{step.n}</div>
+            <div key={step.n} className="flex items-start gap-3">
+              <div className="w-5 h-5 text-white rounded-full flex items-center justify-center flex-shrink-0 font-bold text-[12px] mt-0.5" style={{ backgroundColor: COLORS.hanshin }}>{step.n}</div>
               <div>
-                <p className="font-bold text-[#444] leading-tight">{step.t}</p>
+                <p className="font-bold text-[#444] leading-tight text-sm">{step.t}</p>
                 <p className="text-[11px] text-[#666] leading-tight">{step.s}</p>
               </div>
             </div>
           ))}
         </div>
-        <div className="mt-3 text-[10px] color-[#777] bg-[#FDF2F2] p-2 rounded border border-[#FFE5E5]">
-          ※「1回限り」のクーポンは、再発行した場合でも一度きりの使用となります。
-        </div>
       </section>
 
-      {/* フィルタ */}
+      {/* フィルタエリア */}
       <nav className="flex gap-2 p-2.5 bg-white border-b border-gray-200 overflow-x-auto sticky top-[37px] z-[1000] no-scrollbar">
         {REGIONS.map(r => (
-          <button key={r.id} onClick={() => setFilter(r.id)}
-            className={`flex-shrink-0 px-4 py-2 rounded-full text-sm font-bold border transition-all ${filter === r.id ? 'bg-[#009944] text-white border-[#009944]' : 'bg-white text-gray-600 border-gray-300'}`}>
+          <button key={r.id} onClick={() => actions.setFilter(r.id)}
+            className={`flex-shrink-0 px-4 py-2 rounded-full text-sm font-bold border transition-all ${state.filter === r.id ? 'text-white' : 'bg-white text-gray-600 border-gray-300'}`}
+            style={state.filter === r.id ? { backgroundColor: COLORS.hanshin, borderColor: COLORS.hanshin } : {}}>
             {r.label}
           </button>
         ))}
       </nav>
 
-      {/* クーポン一覧エリア */}
-      <div className={`p-3 min-h-[300px] ${activeLayout === 3 ? 'grid grid-cols-2 gap-2.5' : 'space-y-4'}`}>
-        {filteredCoupons.length > 0 ? filteredCoupons.map(coupon => (
-          <CouponCard 
-            key={coupon.id} 
-            coupon={coupon} 
-            layout={activeLayout} 
-            onOpen={() => setSelectedCoupon(coupon)} 
-            getRegionLabel={getRegionLabel} 
-          />
-        )) : (
-          <div className="col-span-2 text-center py-20 text-gray-400 text-sm">現在、このエリアのクーポンはありません。</div>
-        )}
+      {/* メインリスト */}
+      <div className={`p-3 min-h-[300px] ${state.activeLayout === 3 ? 'grid grid-cols-2 gap-2.5' : 'space-y-4'}`}>
+        {filteredCoupons.map(coupon => (
+          <CouponCard key={coupon.id} coupon={coupon} layout={state.activeLayout} onOpen={actions.setSelectedCoupon} />
+        ))}
       </div>
 
       {/* モーダル */}
-      {selectedCoupon && (
-        <div className="fixed inset-0 z-[3000] flex items-center justify-center p-5 bg-black/80 animate-in fade-in" onClick={() => setSelectedCoupon(null)}>
+      {state.selectedCoupon && (
+        <div className="fixed inset-0 z-[3000] flex items-center justify-center p-5 bg-black/80 animate-in fade-in" onClick={() => actions.setSelectedCoupon(null)}>
           <div className="bg-white rounded-[20px] w-full max-w-[400px] overflow-hidden relative" onClick={e => e.stopPropagation()}>
-            <button className="absolute top-3 right-3 w-8 h-8 bg-black/50 text-white rounded-full flex items-center justify-center text-xl font-bold z-10" onClick={() => setSelectedCoupon(null)}>×</button>
+            <button className="absolute top-3 right-3 w-8 h-8 bg-black/50 text-white rounded-full flex items-center justify-center text-xl font-bold z-10" onClick={() => actions.setSelectedCoupon(null)}>×</button>
             <div className="aspect-[1000/665] w-full">
-              <img src={`https://picsum.photos/seed/hanshin-${selectedCoupon.img}/1000/665`} className="w-full h-full object-cover" alt="" />
+              <img src={`https://picsum.photos/seed/hanshin-${state.selectedCoupon.img}/1000/665`} className="w-full h-full object-cover" alt="" />
             </div>
             <div className="p-5">
-              <Badge type={selectedCoupon.type} />
+              <Badge type={state.selectedCoupon.type} />
               <h3 className="text-lg font-bold mt-2 leading-tight">
-                <span className="text-[#009944] mr-1">{getRegionLabel(selectedCoupon.region)}</span>
-                {selectedCoupon.name}
+                <span style={{ color: COLORS.hanshin }}>{utils.getRegionPrefix(state.selectedCoupon.region)}</span>
+                {state.selectedCoupon.name}
               </h3>
-              <p className="text-sm text-gray-600 mt-3">{selectedCoupon.desc}</p>
-              <p className="text-xs text-gray-400 mt-4 mb-5 text-right font-bold">有効期限：2026年5月31日まで</p>
-              <button onClick={() => handleIssue(selectedCoupon)} className="w-full py-4 bg-[#06C755] text-white rounded-xl font-bold text-lg active:scale-95 transition-transform shadow-lg">
+              <p className="text-sm text-gray-600 mt-3">{state.selectedCoupon.desc}</p>
+              <button onClick={() => actions.handleIssue(state.selectedCoupon!)} className="w-full mt-6 py-4 text-white rounded-xl font-bold text-lg active:scale-95 transition-transform shadow-lg" style={{ backgroundColor: COLORS.line }}>
                 クーポンを発行する
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
-  );
-};
-
-// ==========================================
-// 3. サブコンポーネント
-// ==========================================
-
-const Badge: React.FC<{ type: 'once' | 'repeat' }> = ({ type }) => (
-  <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${type === 'once' ? 'bg-[#FFF0ED] text-[#FF5252]' : 'bg-[#E3F2FD] text-[#1976D2]'}`}>
-    {type === 'once' ? '1回限り' : '何度でも'}
-  </span>
-);
-
-const CouponCard: React.FC<{ coupon: Coupon; layout: number; onOpen: () => void; getRegionLabel: (r: string) => string; }> = ({ coupon, layout, onOpen, getRegionLabel }) => {
-  const imgUrl = `https://picsum.photos/seed/hanshin-${coupon.img}/1000/665`;
-  const regionPrefix = getRegionLabel(coupon.region);
-
-  // パターン2: Horizontal
-  if (layout === 2) {
-    return (
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex h-[135px] overflow-hidden animate-in fade-in slide-in-from-right-4">
-        <div className="w-[130px] relative flex-shrink-0 bg-gray-200">
-          <img src={imgUrl} className="w-full h-full object-cover" alt="" />
-          {coupon.issued && <div className="absolute top-2 right-2 bg-black/75 text-white text-[10px] px-2 py-0.5 rounded font-bold">発行済み</div>}
-        </div>
-        <div className="p-2.5 flex-1 flex flex-col justify-between">
-          <div>
-            <Badge type={coupon.type} />
-            <h3 className="text-[13px] font-bold mt-1 leading-tight text-gray-900">
-              <span className="text-[#009944]">{regionPrefix}</span>{coupon.name}
-            </h3>
-          </div>
-          <div className="flex justify-between items-end">
-            <span className="text-[11px] text-gray-400 font-bold mb-1">2026.05.31まで</span>
-            <button onClick={onOpen} className="bg-[#06C755] text-white text-[13px] font-bold px-4 py-1.5 rounded-lg shadow-[0_3px_0_#05a848] active:translate-y-[2px] active:shadow-none">発行</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // 簡易化のため他のレイアウトは標準カードで表示（必要に応じてパターン2と同様に分岐可能）
-  const isMini = layout === 5;
-  const isGrid = layout === 3;
-
-  return (
-    <div onClick={onOpen} className={`bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden animate-in fade-in ${isMini ? 'flex items-center p-3 gap-3' : ''}`}>
-      <div className={`${isMini ? 'w-[70px] h-[46px] rounded flex-shrink-0' : 'aspect-[1000/665]'} relative bg-gray-200 overflow-hidden`}>
-        <img src={imgUrl} className="w-full h-full object-cover" alt="" />
-        {!isMini && coupon.issued && <div className="absolute top-2 right-2 bg-black/75 text-white text-[11px] px-2 py-0.5 rounded font-bold">発行済み</div>}
-      </div>
-      <div className={`${isMini ? 'flex-1' : 'p-3'}`}>
-        <Badge type={coupon.type} />
-        <h3 className={`font-bold leading-tight mt-1 ${isMini ? 'text-sm' : isGrid ? 'text-[12px] h-[36px]' : 'text-base'}`}>
-          <span className="text-[#009944]">{regionPrefix}</span>{coupon.name}
-        </h3>
-        {!isMini && (
-          <>
-            <div className="flex justify-between text-[12px] mt-2 text-gray-400 font-bold">
-              <span>有効期限</span>
-              <span>2026.05.31まで</span>
-            </div>
-            <button className="w-full mt-3 py-2.5 bg-[#06C755] text-white rounded-lg font-bold text-sm shadow-[0_3px_0_#05a848]">発行</button>
-          </>
-        )}
-      </div>
-      {isMini && <button className="bg-[#06C755] text-white px-4 py-1.5 rounded-lg font-bold text-xs">発行</button>}
     </div>
   );
 };
