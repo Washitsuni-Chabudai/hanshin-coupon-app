@@ -299,7 +299,7 @@ const App: React.FC = () => {
         <p className="text-[11px] leading-relaxed text-gray-500 font-bold mt-1">阪神高速の走行実績に応じた限定クーポンをお届けするため<br />プロフィールの入力と利用規約への同意をお願いします。</p>
       </header>
 
-      <main className="px-5 max-w-md mx-auto">
+      <main className="px-5 max-w-md mx-auto pt-20">
         <ProgressSteps currentStep={step} />
 
         {step === 1 && <Step1Survey data={data} setData={updateData} errors={errors} onNext={() => validateStep1() && setStep(2)} errorRefs={errorRefs} />}
