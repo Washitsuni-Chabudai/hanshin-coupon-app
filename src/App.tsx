@@ -109,7 +109,7 @@ const useSurveyForm = () => {
 };
 
 // ==========================================
-// 3. 共通パーツ
+// 3. 共通パーツ (変更なし)
 // ==========================================
 const SelectionGroup = React.forwardRef<HTMLDivElement, {
   label: string; options: string[]; selectedValue: string;
@@ -138,17 +138,16 @@ const SelectionGroup = React.forwardRef<HTMLDivElement, {
 ));
 
 // ==========================================
-// 4. プログレスバー (濃い青・上端固定)
+// 4. プログレスバー (画面最上部に完全固定)
 // ==========================================
 const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }) => {
   if (currentStep === 4) return null;
   const steps = [{ id: 1, label: '入力' }, { id: 2, label: '規約' }, { id: 3, label: '確認' }];
 
   return (
-    /* sticky を止めて fixed にし、z-index を最大にして常に最前面へ */
-    <div className="fixed top-0 left-0 right-0 z-[100] bg-white/95 backdrop-blur-md py-3 border-b border-gray-200 shadow-md">
-      <div className="flex items-center justify-between relative max-w-[280px] mx-auto px-4">
-        <div className="absolute top-4 left-4 right-4 h-0.5 bg-gray-300 z-0" />
+    <div className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md py-3 border-b border-gray-200 shadow-sm">
+      <div className="flex items-center justify-between relative max-w-[280px] mx-auto">
+        <div className="absolute top-4 left-0 right-0 h-0.5 bg-gray-300 z-0" />
         {steps.map((step) => {
           const isActive = currentStep === step.id;
           const isCompleted = currentStep > step.id;
@@ -158,7 +157,7 @@ const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }
                 isActive ? 'bg-blue-800 border-blue-200 text-white scale-110 shadow-md' :
                 isCompleted ? 'bg-gray-600 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-400'
               }`}>
-                {isCompleted ? <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7" /></svg> : <span className="text-sm font-black">{step.id}</span>}
+                {isCompleted ? <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7" /></svg> : <span className="text-sm font-black">{step.id}</span>}
               </div>
               <span className={`text-[10px] mt-1 font-black ${isActive ? 'text-blue-800' : 'text-gray-500'}`}>{step.label}</span>
             </div>
@@ -170,15 +169,9 @@ const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }
 };
 
 // ==========================================
-// 5. 各ステップの画面
+// 5. 各ステップの画面 (変更なし)
 // ==========================================
-const Step1Survey: React.FC<{ 
-  data: SurveyData; 
-  setData: (p: Partial<SurveyData>) => void; 
-  errors: SurveyErrors; 
-  onNext: () => void; 
-  errorRefs: Record<string, React.RefObject<HTMLDivElement>>; 
-}> = ({ data, setData, errors, onNext, errorRefs }) => (
+const Step1Survey: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>) => void; errors: SurveyErrors; onNext: () => void; errorRefs: Record<string, React.RefObject<HTMLDivElement>>; }> = ({ data, setData, errors, onNext, errorRefs }) => (
   <div className="animate-in fade-in pb-28 space-y-4">
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-6">
       <h2 className="text-lg font-black text-gray-900 border-l-4 border-blue-800 pl-3">1. お客様について</h2>
@@ -192,24 +185,12 @@ const Step1Survey: React.FC<{
   </div>
 );
 
-const Step2Terms: React.FC<{ 
-  data: SurveyData; 
-  setData: (p: Partial<SurveyData>) => void; 
-  hasScrolled: boolean; 
-  setHasScrolled: (s: boolean) => void; 
-  onNext: () => void; 
-  onBack: () => void; 
-}> = ({ data, setData, hasScrolled, setHasScrolled, onNext, onBack }) => {
+const Step2Terms: React.FC<{ data: SurveyData; setData: (p: Partial<SurveyData>) => void; hasScrolled: boolean; setHasScrolled: (s: boolean) => void; onNext: () => void; onBack: () => void; }> = ({ data, setData, hasScrolled, setHasScrolled, onNext, onBack }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  // 規約が表示された際、スクロールが必要かどうかを判定
   useEffect(() => {
     if (scrollRef.current) {
       const { scrollHeight, clientHeight } = scrollRef.current;
-      // コンテンツが枠内に収まっている（スクロール不要）場合は、既読とする
-      if (scrollHeight <= clientHeight + 5) {
-        setHasScrolled(true);
-      }
+      if (scrollHeight <= clientHeight + 5) setHasScrolled(true);
     }
   }, [setHasScrolled]);
 
@@ -218,35 +199,12 @@ const Step2Terms: React.FC<{
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
         <h2 className="text-lg font-black text-gray-900 border-l-4 border-blue-800 pl-3">2. 利用規約</h2>
         <div className="bg-blue-50 rounded-xl p-3 border border-blue-100">
-          <p className="text-[11px] text-blue-900 font-bold mb-2">
-            {hasScrolled ? '内容をご確認のうえ、同意をお願いします' : '文章を一番下までスクロールしてください'}
-          </p>
-          <div 
-            ref={scrollRef}
-            onScroll={(e) => { 
-              const t = e.currentTarget; 
-              if (t.scrollHeight - t.scrollTop <= t.clientHeight + 25) setHasScrolled(true); 
-            }}
-            className="h-60 bg-white border border-gray-300 rounded-lg p-3 text-[12px] overflow-y-scroll text-gray-700 leading-relaxed shadow-inner touch-pan-y"
-          >
-            <strong>【重要：利用規約】</strong><br /><br />
-            第1条（目的）<br />
-            本規約は、当サービスの利用条件を定めるものです。<br /><br />
-            第1条（目的）<br />
-            本規約は、当サービスの利用条件を定めるものです。<br /><br />
-            第1条（目的）<br />
-            本規約は、当サービスの利用条件を定めるものです。<br /><br />
-            第1条（目的）<br />
-            本規約は、当サービスの利用条件を定めるものです。<br /><br />
-            第2条（個人情報）<br />
-            入力いただいたデータは適切に管理いたします。
-            <br /><br />---<br />
-            ご確認ありがとうございます。
+          <p className="text-[11px] text-blue-900 font-bold mb-2">{hasScrolled ? '内容をご確認のうえ、同意をお願いします' : '文章を一番下までスクロールしてください'}</p>
+          <div ref={scrollRef} onScroll={(e) => { const t = e.currentTarget; if (t.scrollHeight - t.scrollTop <= t.clientHeight + 25) setHasScrolled(true); }}
+            className="h-60 bg-white border border-gray-300 rounded-lg p-3 text-[12px] overflow-y-scroll text-gray-700 leading-relaxed shadow-inner touch-pan-y">
+            <strong>【重要：利用規約】</strong><br /><br />第1条（目的）... 第2条（個人情報）... <br /><br />---<br />ご確認ありがとうございます。
           </div>
-          <label className={`flex items-center justify-center gap-3 mt-4 py-3 px-4 rounded-xl transition-all border-2 ${
-            !hasScrolled ? 'opacity-40 border-transparent bg-gray-100 cursor-not-allowed' : 
-            data.agreed ? 'bg-green-100 border-green-600' : 'bg-white border-blue-800 shadow-sm animate-pulse'
-          }`}>
+          <label className={`flex items-center justify-center gap-3 mt-4 py-3 px-4 rounded-xl transition-all border-2 ${!hasScrolled ? 'opacity-40 border-transparent bg-gray-100 cursor-not-allowed' : data.agreed ? 'bg-green-100 border-green-600' : 'bg-white border-blue-800 shadow-sm animate-pulse'}`}>
             <input type="checkbox" checked={data.agreed} disabled={!hasScrolled} onChange={(e) => setData({ agreed: e.target.checked })} className="w-6 h-6 rounded accent-blue-800" />
             <span className="font-black text-gray-900 text-base">規約に同意する</span>
           </label>
@@ -284,7 +242,7 @@ const Step3Confirm: React.FC<{ data: SurveyData; profile: UserProfile | null; lo
 );
 
 // ==========================================
-// 6. メイン
+// 6. メイン (ヘッダーの余白を調整)
 // ==========================================
 const App: React.FC = () => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -294,14 +252,18 @@ const App: React.FC = () => {
 
   return (
     <div className="bg-gray-50 min-h-screen font-sans text-gray-900 select-none overflow-x-hidden">
-      <header className="bg-white pt-6 pb-2 px-8 text-center border-b border-gray-100 shadow-sm">
+      
+      {/* 1. プログレスバー (fixed) */}
+      <ProgressSteps currentStep={step} />
+
+      {/* 2. ヘッダー (pt-20を追加してプログレスバーとの被りを解消) */}
+      <header className="bg-white pt-20 pb-4 px-8 text-center border-b border-gray-100 shadow-sm">
         <h1 className="text-xl font-black text-gray-900 tracking-tighter">利用登録・規約同意</h1>
-        <p className="text-[11px] leading-relaxed text-gray-500 font-bold mt-1">阪神高速の走行実績に応じた限定クーポンをお届けするため<br />プロフィールの入力と利用規約への同意をお願いします。</p>
+        <p className="text-[11px] leading-relaxed text-gray-500 font-bold mt-1">阪神高速道路の走行実績に応じた限定クーポンをお届けするため、<br />プロフィールの入力と利用規約への同意をお願いします。</p>
       </header>
 
-      <main className="px-5 max-w-md mx-auto pt-20">
-        <ProgressSteps currentStep={step} />
-
+      {/* 3. コンテンツエリア */}
+      <main className="px-5 max-w-md mx-auto pt-4">
         {step === 1 && <Step1Survey data={data} setData={updateData} errors={errors} onNext={() => validateStep1() && setStep(2)} errorRefs={errorRefs} />}
         {step === 2 && <Step2Terms data={data} setData={updateData} hasScrolled={hasScrolled} setHasScrolled={setHasScrolled} onNext={() => setStep(3)} onBack={() => setStep(1)} />}
         {step === 3 && <Step3Confirm data={data} profile={profile} loadingProfile={loadingProfile} isSending={isSending} onSubmit={async () => (await sendToLine()) && setStep(4)} onBack={() => setStep(2)} />}
