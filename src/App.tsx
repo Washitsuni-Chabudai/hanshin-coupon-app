@@ -145,9 +145,10 @@ const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }
   const steps = [{ id: 1, label: '入力' }, { id: 2, label: '規約' }, { id: 3, label: '確認' }];
 
   return (
-    <div className="sticky top-0 z-50 bg-gray-50/95 backdrop-blur-md py-3 mb-4 border-b border-gray-200 shadow-sm">
-      <div className="flex items-center justify-between relative max-w-[280px] mx-auto">
-        <div className="absolute top-4 left-0 right-0 h-0.5 bg-gray-300 z-0" />
+    /* sticky を止めて fixed にし、z-index を最大にして常に最前面へ */
+    <div className="fixed top-0 left-0 right-0 z-[100] bg-white/95 backdrop-blur-md py-3 border-b border-gray-200 shadow-md">
+      <div className="flex items-center justify-between relative max-w-[280px] mx-auto px-4">
+        <div className="absolute top-4 left-4 right-4 h-0.5 bg-gray-300 z-0" />
         {steps.map((step) => {
           const isActive = currentStep === step.id;
           const isCompleted = currentStep > step.id;
@@ -157,7 +158,7 @@ const ProgressSteps: React.FC<{ currentStep: 1 | 2 | 3 | 4 }> = ({ currentStep }
                 isActive ? 'bg-blue-800 border-blue-200 text-white scale-110 shadow-md' :
                 isCompleted ? 'bg-gray-600 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-400'
               }`}>
-                {isCompleted ? <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7" /></svg> : <span className="text-sm font-black">{step.id}</span>}
+                {isCompleted ? <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7" /></svg> : <span className="text-sm font-black">{step.id}</span>}
               </div>
               <span className={`text-[10px] mt-1 font-black ${isActive ? 'text-blue-800' : 'text-gray-500'}`}>{step.label}</span>
             </div>
